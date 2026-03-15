@@ -69,6 +69,9 @@ class DeviceMonitor:
         self.export_button = tk.Button(control_frame, text = "Export CSV", command = self.export_data)
         self.export_button.grid(row = 1, column = 1, pady = 10)
 
+        self.dark_mode_button = tk.Button(control_frame, text = "Dark Mode", command = self.toggle_dark_mode)
+        self.dark_mode_button.grid(row = 1, column = 2, padx = 10, pady = 10)
+
         #Graph frame (for displaying the graphs per sensor)
         graph_frame = tk.Frame(self.root)
         graph_frame.pack(pady = 10)
@@ -153,6 +156,25 @@ class DeviceMonitor:
     def export_data(self):
         self.data_model.export_data_csv()
         self.warning_label.config(text = "Data export to sensor_data.csv")
+
+    """
+    Allows the user to switch to a dark mode on the GUI.
+    """
+    def toggle_dark_mode(self):
+        self.dark_mode = not self.dark_mode
+        if self.dark_mode:
+            background = "black"
+            foreground = "white"
+        else:
+            background = "white"
+            foreground = "black"
+        self.root.config(background = background)
+
+        for widget in self.root.winfo_children():
+            try:
+                widget.configure(background = background, foreground = foreground)
+            except:
+                pass
 
 if __name__ == "__main__":
     root = tk.Tk()
