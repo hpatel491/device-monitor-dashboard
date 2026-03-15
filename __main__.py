@@ -1,0 +1,150 @@
+import tkinter as tk
+from tkinter import ttk
+from sensor_simulator import SensorSimulator
+from data_model import DataModel
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
+
+"""
+This class is responsible for handling the GUI and visualizing the sensor data.
+"""
+class DeviceMonitor:
+    """
+    Default constructor for the DeviceMonitor object.
+    """
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Device Monitor Dashboard")
+        self.root.geometry("700x600")
+        self.simulator = SensorSimulator()
+        self.data_model = DataModel()
+        self.running = True
+        self.flash_warning = False
+        self.threshold = 50
+        self.dark_mode = False
+        self.selected_sensor = tk.StringVar(value = "temperature")
+        self.create_ui()
+        self.update_data()
+
+    """
+    Creates the GUI framework to actually display objects.
+    """
+    def create_ui(self):
+        #Title
+        title = tk.Label(self.root, text = "Industrial Boiler Device Monitor", font = ("Arial", 20, "bold"))
+        title.pack(pady = 20)
+
+        #Sensor Frame (any information about sensor display)
+        sensor_frame = tk.Frame(self.root)
+        sensor_frame.pack(pady = 10)
+
+        self.temp_label = tk.Label(sensor_frame, text = "Temperature: -- °C", font = ("Arial", 12))
+        self.temp_label.grid(row = 0, column = 0, padx = 20)
+
+        self.humidity_label = tk.Label(sensor_frame, text = "Humidity: -- %", font = ("Arial", 12))
+        self.humidity_label.grid(row = 0, column = 1, padx = 20)
+
+        self.pressure_label = tk.Label(sensor_frame, text = "Pressure: -- kPa", font = ("Arial", 12))
+        self.pressure_label.grid(row = 0, column = 2, padx = 20)
+
+        self.status_label = tk.Label(self.root, text = "Status: RUNNING", font = ("Arial", 12))
+        self.status_label.pack(pady = 5)
+
+        self.warning_label = tk.Label(self.root, text = "", font = ("Arial", 12, "bold"), foreground = "red")
+        self.warning_label.pack()
+
+        #Control frame (any object the user can interact with for dynamic display
+        control_frame = tk.Frame(self.root)
+        control_frame.pack(pady = 10)
+
+        self.toggle_button = tk.Button(control_frame, text = "Start/Stop", width = 12, command = self.toggle_simulation)
+        self.toggle_button.grid(row = 0, column = 0, padx = 10)
+
+        tk.Label(control_frame, text = "Threshold").grid(row = 0, column = 1)
+
+        self.threshold_slider = tk.Scale(control_frame, from_ = 20, to = 80, orient = "horizontal", command = self.update_threshold)
+        self.threshold_slider.set(self.threshold)
+        self.threshold_slider.grid(row = 0, column = 2, padx = 10, pady = 10)
+
+        #Graph frame (for displaying the graphs per sensor)
+        graph_frame = tk.Frame(self.root)
+        graph_frame.pack(pady = 10)
+
+        tk.Label(graph_frame, text = "Sensor Graph: ").grid(row = 0, column = 0)
+
+        self.sensor_dropdown = ttk.Combobox(graph_frame, textvariable= self.selected_sensor, values = ["temperature", "humidity", "pressure"], state = "readonly")
+        self.sensor_dropdown.grid(row = 0, column = 1)
+
+        self.figure = Figure(figsize = (6, 3), dpi = 100)
+        self.ax = self.figure.add_subplot(111)
+        self.canvas = FigureCanvasTkAgg(self.figure, master = self.root)
+        self.canvas.get_tk_widget().pack(pady = 20)
+
+    """
+    Updates the data on the GUI every 1000 milliseconds (1 second) as needed. 
+    """
+    def update_data(self):
+        if self.running:
+            data = self.simulator.generate_data()
+
+            temperature = data["temperature"]
+            humidity = data["humidity"]
+            pressure = data["pressure"]
+
+            self.temp_label.config(text = f"Temperature: {temperature} °C")
+            self.humidity_label.config(text = f"Humidity: {humidity} %")
+            self.pressure_label.config(text = f"Pressure: {pressure} kPa")
+            self.data_model.add_data(data)
+
+            if temperature > self.threshold:
+                self.temp_label.config(foreground = "red")
+                self.flash_warning = not self.flash_warning
+                if self.flash_warning:
+                    self.warning_label.config(foreground = "red")
+                else:
+                    self.warning_label.config(foreground = "black")
+                self.warning_label.config(text = f"⚠ WARNING: Temperature above threshold ({self.threshold})")
+            else:
+                self.temp_label.config(foreground = "black")
+                self.warning_label.config(text = "")
+            self.update_chart()
+        self.root.after(1000, self.update_data)
+
+    """
+    Updates the graph as per the selected sensor to keep dynamic changing into account.
+    """
+    def update_chart(self):
+        sensor = self.selected_sensor.get()
+        history = self.data_model.get_history(sensor)
+
+        self.ax.clear()
+        self.ax.plot(history, color = "blue")
+        self.ax.set_title(f"{sensor.capitalize()} Over Time")
+        self.ax.set_xlabel("Time")
+        self.ax.set_ylabel(sensor.capitalize())
+        self.ax.grid(True)
+        self.canvas.draw()
+
+    """
+    Redefines the variable to see if the simulation is running or has been stopped and updates changes onto the GUI accordingly.
+    """
+    def toggle_simulation(self):
+        self.running = not self.running
+        if self.running:
+            self.status_label.config(text = "Status: RUNNING")
+        else:
+            self.status_label.config(text = "Status: STOPPED")
+
+    """
+    Updates the threshold value as the user changes it.
+    
+    Parameters:
+        value (str): Receives the slider value
+    """
+    def update_threshold(self, value):
+        self.threshold = float(value)
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    monitor = DeviceMonitor(root)
+    root.mainloop()
