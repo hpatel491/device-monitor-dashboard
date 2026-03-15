@@ -15,12 +15,17 @@ class DeviceMonitor:
     def __init__(self, root):
         self.root = root
         self.root.title("Device Monitor Dashboard")
-        self.root.geometry("700x600")
+        self.root.geometry("800x850")
         self.simulator = SensorSimulator()
         self.data_model = DataModel()
         self.running = True
         self.flash_warning = False
-        self.threshold = 50
+        self.temp_threshold = 175
+        self.humidity_threshold = 70
+        self.pressure_threshold = 750
+        self.temp_warning = 170
+        self.humidity_warning = 60
+        self.pressure_warning = 720
         self.dark_mode = False
         self.selected_sensor = tk.StringVar(value = "temperature")
         self.create_ui()
@@ -58,19 +63,33 @@ class DeviceMonitor:
         control_frame.pack(pady = 10)
 
         self.toggle_button = tk.Button(control_frame, text = "Start/Stop", width = 12, command = self.toggle_simulation)
-        self.toggle_button.grid(row = 0, column = 0, padx = 10)
-
-        tk.Label(control_frame, text = "Threshold").grid(row = 0, column = 1)
-
-        self.threshold_slider = tk.Scale(control_frame, from_ = 20, to = 80, orient = "horizontal", command = self.update_threshold)
-        self.threshold_slider.set(self.threshold)
-        self.threshold_slider.grid(row = 0, column = 2, padx = 10, pady = 10)
+        self.toggle_button.grid(row = 3, column = 1, padx = 10)
 
         self.export_button = tk.Button(control_frame, text = "Export CSV", command = self.export_data)
-        self.export_button.grid(row = 1, column = 1, pady = 10)
+        self.export_button.grid(row = 3, column = 2, pady = 10)
 
         self.dark_mode_button = tk.Button(control_frame, text = "Dark Mode", command = self.toggle_dark_mode)
-        self.dark_mode_button.grid(row = 1, column = 2, padx = 10, pady = 10)
+        self.dark_mode_button.grid(row = 3, column = 3, padx = 10, pady = 10)
+
+        tk.Label(control_frame, text = "Control Threshold Values:", font = ("Arial", 14)).grid(row = 0, column = 2)
+
+        self.temp_threshold_slider = tk.Scale(control_frame, from_ = 150, to = 195, orient = "horizontal", command = self.update_temp_threshold)
+        self.temp_threshold_slider.set(self.temp_threshold)
+        self.temp_threshold_slider.grid(row = 1, column = 1, padx = 10, pady = 10)
+
+        tk.Label(control_frame, text = "Temperature", font = ("Arial", 12)).grid(row = 2, column = 1)
+
+        self.humidity_threshold_slider = tk.Scale(control_frame, from_ = 40, to = 100, orient = "horizontal", command = self.update_humidity_threshold)
+        self.humidity_threshold_slider.set(self.humidity_threshold)
+        self.humidity_threshold_slider.grid(row = 1, column = 2, padx = 10, pady = 10)
+
+        tk.Label(control_frame, text = "Humidity", font = ("Arial", 12)).grid(row = 2, column = 2)
+
+        self.pressure_threshold_slider = tk.Scale(control_frame, from_ = 550, to = 950, orient = "horizontal", command = self.update_pressure_threshold)
+        self.pressure_threshold_slider.set(self.pressure_threshold)
+        self.pressure_threshold_slider.grid(row = 1, column = 3, padx = 10, pady = 10)
+
+        tk.Label(control_frame, text = "Pressure", font = ("Arial", 12)).grid(row = 2, column = 3)
 
         #Graph frame (for displaying the graphs per sensor)
         graph_frame = tk.Frame(self.root)
@@ -81,10 +100,19 @@ class DeviceMonitor:
         self.sensor_dropdown = ttk.Combobox(graph_frame, textvariable= self.selected_sensor, values = ["temperature", "humidity", "pressure"], state = "readonly")
         self.sensor_dropdown.grid(row = 0, column = 1)
 
-        self.figure = Figure(figsize = (6, 3), dpi = 100)
+        self.figure = Figure(figsize = (6, 4), dpi = 90)
         self.ax = self.figure.add_subplot(111)
         self.canvas = FigureCanvasTkAgg(self.figure, master = self.root)
         self.canvas.get_tk_widget().pack(pady = 20)
+
+        #System Status Frame (shows the status of the boiler)
+        status_frame = tk.Frame(self.root)
+        status_frame.pack(pady = 10)
+
+        tk.Label(status_frame, text = "System Status: ", font = ("Arial", 12, "bold")).grid(row = 0, column = 0, padx = 10)
+
+        self.status_indicator = tk.Label(status_frame, text = "NORMAL", font = ("Arial", 12, "bold"), width = 15, background = "green", foreground = "white")
+        self.status_indicator.grid(row = 0, column = 1)
 
     """
     Updates the data on the GUI every 1000 milliseconds (1 second) as needed. 
@@ -102,17 +130,46 @@ class DeviceMonitor:
             self.pressure_label.config(text = f"Pressure: {pressure} kPa")
             self.data_model.add_data(data)
 
-            if temperature > self.threshold:
+            warning_messages = []
+            if temperature > self.temp_threshold:
                 self.temp_label.config(foreground = "red")
+                warning_messages.append("Temperature too high")
+            else:
+                self.temp_label.config(foreground = "black")
+
+            if humidity > self.humidity_threshold:
+                self.humidity_label.config(foreground = "red")
+                warning_messages.append("Humidity too high")
+            else:
+                self.humidity_label.config(foreground = "black")
+
+            if pressure > self.pressure_threshold:
+                self.pressure_label.config(foreground = "red")
+                warning_messages.append("Pressure too high")
+            else:
+                self.pressure_label.config(foreground = "black")
+
+            if warning_messages:
                 self.flash_warning = not self.flash_warning
                 if self.flash_warning:
                     self.warning_label.config(foreground = "red")
                 else:
                     self.warning_label.config(foreground = "black")
-                self.warning_label.config(text = f"⚠ WARNING: Temperature above threshold ({self.threshold})")
+                message = "⚠ WARNING: " + ", ".join(warning_messages) + "!"
+                self.warning_label.config(text = message)
             else:
-                self.temp_label.config(foreground = "black")
                 self.warning_label.config(text = "")
+
+            critical = (temperature > self.temp_threshold or humidity > self.humidity_threshold or pressure > self.pressure_threshold)
+            warning = (temperature > self.temp_warning or humidity > self.humidity_warning or pressure > self.pressure_warning)
+            if critical:
+                self.status_indicator.config(text = "CRITICAL", background = "red")
+            elif warning:
+                self.status_indicator.config(text = "WARNING", background = "orange")
+            else:
+                self.status_indicator.config(text = "NORMAL", background = "green")
+
+
             self.update_chart()
         self.root.after(1000, self.update_data)
 
@@ -147,8 +204,26 @@ class DeviceMonitor:
     Parameters:
         value (str): Receives the slider value
     """
-    def update_threshold(self, value):
-        self.threshold = float(value)
+    def update_temp_threshold(self, value):
+        self.temp_threshold = float(value)
+
+    """
+    Updates the threshold value as the user changes it.
+    
+    Parameters:
+        value (str): Receives the slider value
+    """
+    def update_humidity_threshold(self, value):
+        self.humidity_threshold = float(value)
+
+    """
+    Updates the threshold value as the user changes it.
+    
+    Parameters:
+        value (str): Receives the slider value
+    """
+    def update_pressure_threshold(self, value):
+        self.pressure_threshold = float(value)
 
     """
     Exports/writes the sensor values into a CSV file. 
