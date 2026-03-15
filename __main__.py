@@ -1,3 +1,4 @@
+import threading
 import tkinter as tk
 from tkinter import ttk
 from sensor_simulator import SensorSimulator
@@ -20,36 +21,44 @@ class DeviceMonitor:
         self.data_model = DataModel()
         self.running = True
         self.flash_warning = False
-        self.temp_threshold = 175
-        self.humidity_threshold = 70
-        self.pressure_threshold = 750
-        self.temp_warning = 170
-        self.humidity_warning = 60
-        self.pressure_warning = 720
+        self.temp_threshold = 170
+        self.humidity_threshold = 60
+        self.pressure_threshold = 165
+        self.temp_warning = 150
+        self.humidity_warning = 55
+        self.pressure_warning = 150
         self.dark_mode = False
         self.selected_sensor = tk.StringVar(value = "temperature")
         self.create_ui()
-        self.update_data()
+        self.new_data = None
+        self.start_timer()
+        self.update_gui()
+
+    def start_timer(self):
+        if self.running:
+            self.new_data = self.simulator.generate_data()
+        self.timer = threading.Timer(1.0, self.start_timer)
+        self.timer.start()
 
     """
     Creates the GUI framework to actually display objects.
     """
     def create_ui(self):
         #Title
-        title = tk.Label(self.root, text = "Industrial Boiler Device Monitor", font = ("Arial", 20, "bold"))
+        title = tk.Label(self.root, text = "Pharmaceutical Steam Boiler Monitor", font = ("Arial", 20, "bold"))
         title.pack(pady = 20)
 
         #Sensor Frame (any information about sensor display)
         sensor_frame = tk.Frame(self.root)
         sensor_frame.pack(pady = 10)
 
-        self.temp_label = tk.Label(sensor_frame, text = "Temperature: -- °C", font = ("Arial", 12))
+        self.temp_label = tk.Label(sensor_frame, text = "🌡 Temperature: -- °C", font = ("Arial", 12))
         self.temp_label.grid(row = 0, column = 0, padx = 20)
 
-        self.humidity_label = tk.Label(sensor_frame, text = "Humidity: -- %", font = ("Arial", 12))
+        self.humidity_label = tk.Label(sensor_frame, text = "💧 Humidity: -- %", font = ("Arial", 12))
         self.humidity_label.grid(row = 0, column = 1, padx = 20)
 
-        self.pressure_label = tk.Label(sensor_frame, text = "Pressure: -- kPa", font = ("Arial", 12))
+        self.pressure_label = tk.Label(sensor_frame, text = "⚙️ Pressure: -- kPa", font = ("Arial", 12))
         self.pressure_label.grid(row = 0, column = 2, padx = 20)
 
         self.status_label = tk.Label(self.root, text = "Status: RUNNING", font = ("Arial", 12))
@@ -73,19 +82,19 @@ class DeviceMonitor:
 
         tk.Label(control_frame, text = "Control Threshold Values:", font = ("Arial", 14)).grid(row = 0, column = 2)
 
-        self.temp_threshold_slider = tk.Scale(control_frame, from_ = 150, to = 195, orient = "horizontal", command = self.update_temp_threshold)
+        self.temp_threshold_slider = tk.Scale(control_frame, from_ = 120, to = 190, orient = "horizontal", command = self.update_temp_threshold)
         self.temp_threshold_slider.set(self.temp_threshold)
         self.temp_threshold_slider.grid(row = 1, column = 1, padx = 10, pady = 10)
 
         tk.Label(control_frame, text = "Temperature", font = ("Arial", 12)).grid(row = 2, column = 1)
 
-        self.humidity_threshold_slider = tk.Scale(control_frame, from_ = 40, to = 100, orient = "horizontal", command = self.update_humidity_threshold)
+        self.humidity_threshold_slider = tk.Scale(control_frame, from_ = 40, to = 70, orient = "horizontal", command = self.update_humidity_threshold)
         self.humidity_threshold_slider.set(self.humidity_threshold)
         self.humidity_threshold_slider.grid(row = 1, column = 2, padx = 10, pady = 10)
 
         tk.Label(control_frame, text = "Humidity", font = ("Arial", 12)).grid(row = 2, column = 2)
 
-        self.pressure_threshold_slider = tk.Scale(control_frame, from_ = 550, to = 950, orient = "horizontal", command = self.update_pressure_threshold)
+        self.pressure_threshold_slider = tk.Scale(control_frame, from_ = 120, to = 180, orient = "horizontal", command = self.update_pressure_threshold)
         self.pressure_threshold_slider.set(self.pressure_threshold)
         self.pressure_threshold_slider.grid(row = 1, column = 3, padx = 10, pady = 10)
 
@@ -116,11 +125,12 @@ class DeviceMonitor:
 
     """
     Updates the data on the GUI every 1000 milliseconds (1 second) as needed. 
+    
+    Parameters:
+        data: the generated data from the start_timer function
     """
-    def update_data(self):
+    def update_data(self, data):
         if self.running:
-            data = self.simulator.generate_data()
-
             temperature = data["temperature"]
             humidity = data["humidity"]
             pressure = data["pressure"]
@@ -171,7 +181,6 @@ class DeviceMonitor:
 
 
             self.update_chart()
-        self.root.after(1000, self.update_data)
 
     """
     Updates the graph as per the selected sensor to keep dynamic changing into account.
@@ -250,6 +259,15 @@ class DeviceMonitor:
                 widget.configure(background = background, foreground = foreground)
             except:
                 pass
+
+    """
+    Updates the GUI every 1 second
+    """
+    def update_gui(self):
+        if self.new_data and self.running:
+            self.update_data(self.new_data)
+
+        self.root.after(1000, self.update_gui)
 
 if __name__ == "__main__":
     root = tk.Tk()

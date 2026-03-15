@@ -22,8 +22,8 @@ class SensorSimulator:
     def generate_data(self):
         self.time += 1
 
-        temperature = 160 + 8 * math.sin(self.time / 8) + random.uniform(-2, 2)
-        humidity = 50 + 6 * math.sin(self.time / 10) + random.uniform(-2, 2)
-        pressure = 600 + 40 * math.sin(self.time / 12) + random.uniform(-10, 10)
+        temperature = 120 + 40 * math.sin(self.time / 8) + random.uniform(-3, 3)
+        humidity = 45 + 20 * math.sin(self.time / 10) + random.uniform(-2, 2)
+        pressure = 145 + 35 * math.sin(self.time / 12) + random.uniform(-3, 3)
 
         return {"temperature": round(temperature, 2), "humidity": round(humidity, 2), "pressure": round(pressure, 2)}
