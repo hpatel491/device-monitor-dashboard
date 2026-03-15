@@ -1,3 +1,5 @@
+import csv
+
 """
 This class is responsible for managing the data by storing sensor history.
 """
@@ -34,3 +36,9 @@ class DataModel:
     def get_history(self, sensor):
         return self.history[sensor]
 
+    def export_data_csv(self, filename = "sensor_data.csv"):
+        with open(filename, "w", newline = "") as file:
+            writer = csv.writer(file)
+            writer.writerow(["Temperature", "Humidity", "Pressure"])
+            for i in range(len(self.history["temperature"])):
+                writer.writerow([self.history["temperature"][i], self.history["humidity"][i], self.history["pressure"][i]])

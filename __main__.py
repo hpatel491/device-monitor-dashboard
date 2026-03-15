@@ -66,6 +66,9 @@ class DeviceMonitor:
         self.threshold_slider.set(self.threshold)
         self.threshold_slider.grid(row = 0, column = 2, padx = 10, pady = 10)
 
+        self.export_button = tk.Button(control_frame, text = "Export CSV", command = self.export_data)
+        self.export_button.grid(row = 1, column = 1, pady = 10)
+
         #Graph frame (for displaying the graphs per sensor)
         graph_frame = tk.Frame(self.root)
         graph_frame.pack(pady = 10)
@@ -143,6 +146,13 @@ class DeviceMonitor:
     """
     def update_threshold(self, value):
         self.threshold = float(value)
+
+    """
+    Exports/writes the sensor values into a CSV file. 
+    """
+    def export_data(self):
+        self.data_model.export_data_csv()
+        self.warning_label.config(text = "Data export to sensor_data.csv")
 
 if __name__ == "__main__":
     root = tk.Tk()
