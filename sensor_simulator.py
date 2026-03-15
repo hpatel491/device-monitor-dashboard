@@ -6,6 +6,9 @@ This class is responsible for generating the simulated and randomized data neede
 """
 class SensorSimulator:
 
+    """
+    This is the default constructor to create the SensorSimulator object.
+    """
     def __init__(self):
         self.time = 0
 
