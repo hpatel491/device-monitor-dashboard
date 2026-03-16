@@ -7,49 +7,94 @@ from data_model import DataModel
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
-"""
-This class is responsible for handling the GUI and visualizing the sensor data.
-"""
+# =============================================================================
+# DeviceMonitor
+# =============================================================================
+# This class is the main controller for the application. It is responsible for:
+#   - Building and managing the entire tkinter GUI
+#   - Connecting the SensorSimulator (data generation) to the DataModel (storage)
+#   - Updating all visual elements in real time as new sensor data arrives
+#   - Handling all user interactions (buttons, sliders, dropdown)
+#
+# Design pattern: this class acts as the "View + Controller" layer. It does not
+# generate or store data itself — it delegates that to SensorSimulator and
+# DataModel respectively, keeping the logic and UI cleanly separated.
+# =============================================================================
 class DeviceMonitor:
-    """
-    Default constructor for the DeviceMonitor object.
-    """
     def __init__(self, root):
+        """
+        Initializes the DeviceMonitor application.
+        Sets up the main window, creates instances of the simulator and data model, initializes all state variables, and then builds the UI and starts the data loop.
+
+        Parameters:
+            root (tk.Tk): The root tkinter window passed in from __main__.
+        """
+
+        # Main window setup
         self.root = root
         self.root.title("Device Monitor Dashboard")
         self.root.geometry("800x900")
+
+        # Data generation and storage
         self.simulator = SensorSimulator()
         self.data_model = DataModel()
+
+        # Simulation states
         self.running = True
         self.flash_warning = False
+
+        # Critical Threshold values
         self.temp_threshold = 170
         self.humidity_threshold = 60
         self.pressure_threshold = 165
+
+        # Warning Threshold values
         self.temp_warning = 150
         self.humidity_warning = 55
         self.pressure_warning = 150
+
+        # UI state
         self.dark_mode = False
         self.selected_sensor = tk.StringVar(value = "temperature")
+
+        # Building GUI
         self.create_ui()
         self.new_data = None
         self.start_timer()
         self.update_gui()
 
     def start_timer(self):
+        """
+        Runs on a background thread (using threading.timer), firing every 1 second.
+
+        If the simulation is running, it calls the simulator to generate a new set of sensor readings and stores them in self.new_data.
+        The main GUI thread picks up self.new_data inside update_gui() — this separation keeps tkinter (which is not thread-safe) from being affected directly from the background thread.
+
+        Reschedules itself recursively so it keeps running indefinitely.
+        """
         if self.running:
             self.new_data = self.simulator.generate_data()
         self.timer = threading.Timer(1.0, self.start_timer)
         self.timer.start()
 
-    """
-    Creates the GUI framework to actually display objects.
-    """
     def create_ui(self):
-        #Title
+        """
+        Builds the entire GUI layout.
+
+        Organized into five visual sections from top to bottom:
+            1. Title          — application heading
+            2. Sensor Frame   — live sensor value labels
+            3. Control Frame  — buttons and threshold sliders
+            4. Bottom Frame   — sensor history chart (left) and event log (right)
+            5. Status Frame   — warning text and system status indicator
+        """
+        # Title
         title = tk.Label(self.root, text = "Pharmaceutical Steam Boiler Monitor", font = ("Arial", 28, "bold"))
         title.pack(pady = 20)
 
-        #Sensor Frame (any information about sensor display)
+        # Sensor Frame
+        # Displays the three live sensor readings side by side.
+        # Each label is updated every second inside update_data().
         sensor_frame = tk.Frame(self.root)
         sensor_frame.pack(pady = 10)
 
@@ -65,7 +110,9 @@ class DeviceMonitor:
         self.status_label = tk.Label(self.root, text = "Status: RUNNING", font = ("Arial", 12))
         self.status_label.pack(pady = 5)
 
-        #Control frame (any object the user can interact with for dynamic display
+        # Control frame
+        # Includes the action buttons (Start/Stop, Export, Dark Mode) and the three threshold sliders.
+        # All controls are arranged in a grid so they stay aligned regardless of window size.
         control_frame = tk.Frame(self.root)
         control_frame.pack(pady = 10)
 
@@ -98,7 +145,10 @@ class DeviceMonitor:
 
         tk.Label(control_frame, text = "Pressure", font = ("Arial", 12)).grid(row = 2, column = 3)
 
-        #Bottom frame (for displaying the graphs and the event log)
+        # Bottom frame
+        # A horizontal container split into two side-by-side panels:
+        #   Left: sensor history line chart
+        #   Right: scrollable event log
         bottom_frame = tk.Frame(self.root)
         bottom_frame.pack()
 
@@ -125,7 +175,8 @@ class DeviceMonitor:
         self.log_box.tag_config("warnings", foreground = "blue")
         self.log_box.tag_config("info", foreground = "gray")
 
-        #System Status Frame (shows the status of the boiler)
+        # System Status Frame
+        # At the bottom of the window and gives the operator an at-a-glance view of the overall system health.
         status_frame = tk.Frame(self.root)
         status_frame.pack(pady = 5)
 
@@ -137,14 +188,23 @@ class DeviceMonitor:
         self.status_indicator = tk.Label(status_frame, text = "NORMAL", font = ("Arial", 12, "bold"), width = 15, background = "green", foreground = "white")
         self.status_indicator.grid(row = 0, column = 1)
 
-
-    """
-    Updates the data on the GUI every 1000 milliseconds (1 second) as needed. 
-    
-    Parameters:
-        data: the generated data from the start_timer function
-    """
     def update_data(self, data):
+        """
+        Processes a new sensor reading and refreshes all relevant GUI elements.
+        Called every second by update_gui() when the simulation is running.
+
+        Responsible for:
+            - Update the three sensor value labels
+            - Store the new reading in the data model for chart history
+            - Check each value against its threshold and apply red text color
+            - Build and display a warning message if any threshold is exceeded
+            - Flash the warning label by toggling its colour each tick
+            - Update the system status indicator (NORMAL / WARNING / CRITICAL)
+            - Trigger a chart redraw
+
+        Parameters:
+            data (dict): Dictionary with keys "temperature", "humidity", "pressure" containing the latest float readings.
+        """
         if self.running:
             temperature = data["temperature"]
             humidity = data["humidity"]
@@ -155,6 +215,7 @@ class DeviceMonitor:
             self.pressure_label.config(text = f"Pressure: {pressure} kPa")
             self.data_model.add_data(data)
 
+            # Each sensor label turns red if its value exceeds the critical threshold, and reverts to black when it drops back below.
             warning_messages = []
             if temperature > self.temp_threshold:
                 self.temp_label.config(foreground = "red")
@@ -174,6 +235,7 @@ class DeviceMonitor:
             else:
                 self.pressure_label.config(foreground = "black")
 
+            # If any threshold is exceeded, display a combined warning message and make it flash by alternating its colour every second.
             if warning_messages:
                 self.flash_warning = not self.flash_warning
                 message = "⚠ WARNING: " + ", ".join(warning_messages) + "!"
@@ -198,10 +260,12 @@ class DeviceMonitor:
 
             self.update_chart()
 
-    """
-    Updates the graph as per the selected sensor to keep dynamic changing into account.
-    """
     def update_chart(self):
+        """
+        Clears and redraws the sensor history line chart.
+        Reads which sensor is currently selected in the dropdown, fetches its stored history from the data model, and plots it.
+        Called at the end of every update_data() call so the chart stays in sync with the live data.
+        """
         sensor = self.selected_sensor.get()
         history = self.data_model.get_history(sensor)
 
@@ -213,10 +277,12 @@ class DeviceMonitor:
         self.ax.grid(True)
         self.canvas.draw()
 
-    """
-    Redefines the variable to see if the simulation is running or has been stopped and updates changes onto the GUI accordingly.
-    """
     def toggle_simulation(self):
+        """
+        Pauses or resumes the simulation.
+        Flips self.running, updates the status label, and logs the event.
+        The background timer (start_timer) still fires every second while paused (it simply skips generating new data when self.running is False).
+        """
         self.running = not self.running
         if self.running:
             self.status_label.config(text = "Status: RUNNING")
@@ -225,45 +291,46 @@ class DeviceMonitor:
             self.status_label.config(text = "Status: STOPPED")
             self.log("Simulation stopped", "info")
 
-    """
-    Updates the threshold value as the user changes it.
-    
-    Parameters:
-        value (str): Receives the slider value
-    """
     def update_temp_threshold(self, value):
+        """
+        Updates the critical temperature threshold from the slider.
+
+        Parameters:
+            value (str): New slider value passed in as a string by tkinter.
+        """
         self.temp_threshold = float(value)
 
-    """
-    Updates the threshold value as the user changes it.
-    
-    Parameters:
-        value (str): Receives the slider value
-    """
     def update_humidity_threshold(self, value):
+        """
+       Updates the critical humidity threshold from the slider.
+
+       Parameters:
+           value (str): New slider value passed in as a string by tkinter.
+       """
         self.humidity_threshold = float(value)
 
-    """
-    Updates the threshold value as the user changes it.
-    
-    Parameters:
-        value (str): Receives the slider value
-    """
     def update_pressure_threshold(self, value):
+        """
+        Updates the critical pressure threshold from the slider.
+
+        Parameters:
+            value (str): New slider value passed in as a string by tkinter.
+        """
         self.pressure_threshold = float(value)
 
-    """
-    Exports/writes the sensor values into a CSV file. 
-    """
     def export_data(self):
+        """
+        Exports the current sensor history to a CSV file via the data model, then logs the action to the event log.
+        """
         self.data_model.export_data_csv()
-        #self.warning_label.config(text = "Data export to sensor_data.csv")
         self.log("Data exported to sensor_data.csv", "info")
 
-    """
-    Allows the user to switch to a dark mode on the GUI.
-    """
     def toggle_dark_mode(self):
+        """
+        Switches the application between light and dark colour schemes.
+        Iterates over every direct child widget of the root window and attempts to set its background and foreground.
+        The try/except is necessary because some widgets (e.g. ttk.Combobox) do not support direct colour configuration and would otherwise raise an error.
+        """
         self.dark_mode = not self.dark_mode
         if self.dark_mode:
             background = "black"
@@ -279,25 +346,35 @@ class DeviceMonitor:
             except:
                 pass
 
-    """
-    Updates the GUI every 1 second
-    """
     def update_gui(self):
+        """
+        Main GUI refresh loop, scheduled to run every 1000 ms via tkinter's after() timer.
+        Checks whether new sensor data has arrived from the background timer and, if the simulation is running, passes it to update_data() for processing.
+        Using after() instead of a loop keeps everything on the main thread so tkinter remains stable.
+        """
         if self.new_data and self.running:
             self.update_data(self.new_data)
 
         self.root.after(1000, self.update_gui)
 
-    """
-    Logs every action/change as needed
-    """
     def log(self, message, type):
+        """
+        Appends a timestamped entry to the event log text widget.
+        The log box is kept in a disabled (read-only) state at all times except during the brief insert operation, which prevents the user from editing it.
+
+        Parameters:
+            message (str): The text to display in the log entry.
+            type    (str): Tag name that controls the text colour.
+                           "warnings" → blue
+                           "info"     → gray
+        """
         timestamp = datetime.now().strftime("%H: %M: %S")
         self.log_box.config(state = "normal")
         self.log_box.insert("end", f"[{timestamp}] {message}\n", type)
         self.log_box.see("end")
         self.log_box.config(state = "disabled")
 
+# Entry point
 if __name__ == "__main__":
     root = tk.Tk()
     monitor = DeviceMonitor(root)
