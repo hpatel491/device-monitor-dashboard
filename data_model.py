@@ -13,7 +13,7 @@ from datetime import datetime
 #   - Export the full stored history to a CSV file on demand
 #
 # Storage structure:
-#   self.history is a dictionary where each key "temperature", "humidity",
+#   self.history is a dictionary where each key ("temperature", "humidity",
 #   "pressure", "timestamp") maps to a list of values.
 #   All four lists grow and shrink together so their indices always align
 # =============================================================================

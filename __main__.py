@@ -32,7 +32,7 @@ class DeviceMonitor:
 
         # Main window setup
         self.root = root
-        self.root.title("Device Monitor Dashboard")
+        self.root.title("Boiler Device Monitor Dashboard")
         self.root.geometry("800x900")
 
         # Data generation and storage
