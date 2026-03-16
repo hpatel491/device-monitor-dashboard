@@ -1,4 +1,5 @@
 import threading
+from datetime import datetime
 import tkinter as tk
 from tkinter import ttk
 from sensor_simulator import SensorSimulator
@@ -16,7 +17,7 @@ class DeviceMonitor:
     def __init__(self, root):
         self.root = root
         self.root.title("Device Monitor Dashboard")
-        self.root.geometry("800x850")
+        self.root.geometry("800x900")
         self.simulator = SensorSimulator()
         self.data_model = DataModel()
         self.running = True
@@ -45,27 +46,24 @@ class DeviceMonitor:
     """
     def create_ui(self):
         #Title
-        title = tk.Label(self.root, text = "Pharmaceutical Steam Boiler Monitor", font = ("Arial", 20, "bold"))
+        title = tk.Label(self.root, text = "Pharmaceutical Steam Boiler Monitor", font = ("Arial", 28, "bold"))
         title.pack(pady = 20)
 
         #Sensor Frame (any information about sensor display)
         sensor_frame = tk.Frame(self.root)
         sensor_frame.pack(pady = 10)
 
-        self.temp_label = tk.Label(sensor_frame, text = "🌡 Temperature: -- °C", font = ("Arial", 12))
+        self.temp_label = tk.Label(sensor_frame, text = "Temperature: -- °C", font = ("Arial", 14))
         self.temp_label.grid(row = 0, column = 0, padx = 20)
 
-        self.humidity_label = tk.Label(sensor_frame, text = "💧 Humidity: -- %", font = ("Arial", 12))
+        self.humidity_label = tk.Label(sensor_frame, text = "Humidity: -- %", font = ("Arial", 14))
         self.humidity_label.grid(row = 0, column = 1, padx = 20)
 
-        self.pressure_label = tk.Label(sensor_frame, text = "⚙️ Pressure: -- kPa", font = ("Arial", 12))
+        self.pressure_label = tk.Label(sensor_frame, text = "Pressure: -- kPa", font = ("Arial", 14))
         self.pressure_label.grid(row = 0, column = 2, padx = 20)
 
         self.status_label = tk.Label(self.root, text = "Status: RUNNING", font = ("Arial", 12))
         self.status_label.pack(pady = 5)
-
-        self.warning_label = tk.Label(self.root, text = "", font = ("Arial", 12, "bold"), foreground = "red")
-        self.warning_label.pack()
 
         #Control frame (any object the user can interact with for dynamic display
         control_frame = tk.Frame(self.root)
@@ -100,9 +98,12 @@ class DeviceMonitor:
 
         tk.Label(control_frame, text = "Pressure", font = ("Arial", 12)).grid(row = 2, column = 3)
 
-        #Graph frame (for displaying the graphs per sensor)
-        graph_frame = tk.Frame(self.root)
-        graph_frame.pack(pady = 10)
+        #Bottom frame (for displaying the graphs and the event log)
+        bottom_frame = tk.Frame(self.root)
+        bottom_frame.pack()
+
+        graph_frame = tk.Frame(bottom_frame)
+        graph_frame.pack(side = "left", padx = 10, pady = 10)
 
         tk.Label(graph_frame, text = "Sensor Graph: ").grid(row = 0, column = 0)
 
@@ -111,17 +112,31 @@ class DeviceMonitor:
 
         self.figure = Figure(figsize = (6, 4), dpi = 90)
         self.ax = self.figure.add_subplot(111)
-        self.canvas = FigureCanvasTkAgg(self.figure, master = self.root)
-        self.canvas.get_tk_widget().pack(pady = 20)
+        self.canvas = FigureCanvasTkAgg(self.figure, master = graph_frame)
+        self.canvas.get_tk_widget().grid(row = 1, column = 0, columnspan = 2, pady = 20)
+
+        log_frame = tk.Frame(bottom_frame)
+        log_frame.pack(side = "left", padx = 10, pady = 10, anchor = "n")
+
+        tk.Label(log_frame, text = "Event Log", font = ("Arial", 12, "bold")).pack(anchor = "w")
+
+        self.log_box = tk.Text(log_frame, height = 25, width = 45, font = ("Courier", 9), state = "disabled")
+        self.log_box.pack()
+        self.log_box.tag_config("warnings", foreground = "blue")
+        self.log_box.tag_config("info", foreground = "gray")
 
         #System Status Frame (shows the status of the boiler)
         status_frame = tk.Frame(self.root)
-        status_frame.pack(pady = 10)
+        status_frame.pack(pady = 5)
 
-        tk.Label(status_frame, text = "System Status: ", font = ("Arial", 12, "bold")).grid(row = 0, column = 0, padx = 10)
+        self.warning_label = tk.Label(self.root, text = "", font = ("Arial", 16, "bold"), foreground = "red")
+        self.warning_label.pack(pady = 5)
+
+        tk.Label(status_frame, text = "System Status: ", font = ("Arial", 12, "bold")).grid(row = 0, column = 0)
 
         self.status_indicator = tk.Label(status_frame, text = "NORMAL", font = ("Arial", 12, "bold"), width = 15, background = "green", foreground = "white")
         self.status_indicator.grid(row = 0, column = 1)
+
 
     """
     Updates the data on the GUI every 1000 milliseconds (1 second) as needed. 
@@ -161,11 +176,12 @@ class DeviceMonitor:
 
             if warning_messages:
                 self.flash_warning = not self.flash_warning
+                message = "⚠ WARNING: " + ", ".join(warning_messages) + "!"
+                self.log("⚠  " + ", ".join(warning_messages), "warnings")
                 if self.flash_warning:
                     self.warning_label.config(foreground = "red")
                 else:
                     self.warning_label.config(foreground = "black")
-                message = "⚠ WARNING: " + ", ".join(warning_messages) + "!"
                 self.warning_label.config(text = message)
             else:
                 self.warning_label.config(text = "")
@@ -204,8 +220,10 @@ class DeviceMonitor:
         self.running = not self.running
         if self.running:
             self.status_label.config(text = "Status: RUNNING")
+            self.log("Simulation resumed", "info")
         else:
             self.status_label.config(text = "Status: STOPPED")
+            self.log("Simulation stopped", "info")
 
     """
     Updates the threshold value as the user changes it.
@@ -239,7 +257,8 @@ class DeviceMonitor:
     """
     def export_data(self):
         self.data_model.export_data_csv()
-        self.warning_label.config(text = "Data export to sensor_data.csv")
+        #self.warning_label.config(text = "Data export to sensor_data.csv")
+        self.log("Data exported to sensor_data.csv", "info")
 
     """
     Allows the user to switch to a dark mode on the GUI.
@@ -268,6 +287,16 @@ class DeviceMonitor:
             self.update_data(self.new_data)
 
         self.root.after(1000, self.update_gui)
+
+    """
+    Logs every action/change as needed
+    """
+    def log(self, message, type):
+        timestamp = datetime.now().strftime("%H: %M: %S")
+        self.log_box.config(state = "normal")
+        self.log_box.insert("end", f"[{timestamp}] {message}\n", type)
+        self.log_box.see("end")
+        self.log_box.config(state = "disabled")
 
 if __name__ == "__main__":
     root = tk.Tk()
